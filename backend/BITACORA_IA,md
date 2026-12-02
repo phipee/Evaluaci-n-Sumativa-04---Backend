@@ -95,3 +95,15 @@ Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/ap
 27. Registra pedidos en el DefaultRouter de backend/api/urls.py."
 
 commit 7
+
+28.- Implementa la gestión de sesión y autenticación con JWT en el frontend React: cliente Axios con access token, renovación mediante refresh token y limpieza/redirección ante errores de autenticación.
+
+29.- Crea el contexto AuthContext con carga de usuario desde /me/, funciones login/logout y conservación de la sesión en localStorage.
+
+30.- Añade rutas protegidas y navegación por rol: clientes ven Catálogo y Mis Pedidos; encargados ven Gestión de Productos y Pedidos del Día.
+
+31.- Implementa la pantalla de inicio de sesión con estados de carga, error de credenciales y navegación al destino correspondiente.
+
+32.- Configura BrowserRouter, AuthProvider y rutas /login, /catalogo, /mis-pedidos, /admin/productos y /admin/pedidos; las rutas funcionales pendientes permanecen como páginas placeholder.
+
+33.- Verifica el flujo completo contra Django: login válido de cliente1, consulta /api/me/ con rol cliente, renovación /api/auth/refresh/, credenciales inválidas con 401 y build/lint del frontend.
