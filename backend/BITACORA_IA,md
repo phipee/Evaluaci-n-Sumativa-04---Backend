@@ -95,15 +95,40 @@ Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/ap
 27. Registra pedidos en el DefaultRouter de backend/api/urls.py."
 
 commit 7
+28. Cliente Axios (frontend/src/api/axios.js):
+- Crea una instancia de Axios usando import.meta.env.VITE_API_URL como baseURL.
+- Agrega un interceptor de petición (request) que adjunte automáticamente el access token guardado en localStorage en la cabecera Authorization: Bearer <token>.
+- Agrega un interceptor de respuesta (response) que, si recibe un error 401 Unauthorized (y no es la petición de login ni un reintento ya fallido), intente renovar el token llamando a POST /auth/refresh/ con el refresh token guardado, actualice el access token y reintente la petición original. Si la renovación falla, limpia localStorage y redirige a /login
 
-28.- Implementa la gestión de sesión y autenticación con JWT en el frontend React: cliente Axios con access token, renovación mediante refresh token y limpieza/redirección ante errores de autenticación.
 
-29.- Crea el contexto AuthContext con carga de usuario desde /me/, funciones login/logout y conservación de la sesión en localStorage.
+29. Contexto de Autenticación (frontend/src/context/AuthContext.jsx):
+- Maneja el estado del usuario (obtenido desde GET /me/), cargando y las funciones login(username, password) (que llama a POST /auth/login/, guarda los tokens y luego consulta GET /me/) y logout()
 
-30.- Añade rutas protegidas y navegación por rol: clientes ven Catálogo y Mis Pedidos; encargados ven Gestión de Productos y Pedidos del Día.
+30. Rutas Protegidas (frontend/src/components/ProtectedRoute.jsx):
+- Si no hay sesión activa, redirige a /login.
+- Si la ruta exige un rol específico (por ejemplo rolRequerido="encargado") y el usuario conectado tiene otro rol (como cliente), muestra una pantalla o mensaje claro de 'Acceso denegado: no tienes permisos para ver esta sección'
 
-31.- Implementa la pantalla de inicio de sesión con estados de carga, error de credenciales y navegación al destino correspondiente.
+31. Barra de Navegación (frontend/src/components/Navbar.jsx):
+- Muestra el título 'Cafetería Fiores', enlaces según el rol (para cliente: Catálogo y Mis Pedidos; para encargado: Gestión de Productos y Pedidos del Día), el nombre del usuario conectado, su rol y un botón para cerrar sesión
 
-32.- Configura BrowserRouter, AuthProvider y rutas /login, /catalogo, /mis-pedidos, /admin/productos y /admin/pedidos; las rutas funcionales pendientes permanecen como páginas placeholder.
+32. Pantalla de Inicio de Sesión (frontend/src/pages/Login.jsx):
+- Formulario limpio y bien estilizado con usuario y contraseña, estado de carga al enviar y mensaje de error claro en pantalla si las credenciales son incorrectas
 
-33.- Verifica el flujo completo contra Django: login válido de cliente1, consulta /api/me/ con rol cliente, renovación /api/auth/refresh/, credenciales inválidas con 401 y build/lint del frontend.
+33. Configura frontend/src/App.jsx con BrowserRouter, AuthProvider y las rutas /login, /catalogo, /mis-pedidos, /admin/productos y /admin/pedidos (puedes dejar páginas placeholder simples para estas últimas 4 mientras se construyen en el siguiente paso). Agrega estilos CSS limpios y modernos en App.css o index.css."
+
+commit 8
+34. Formato de moneda (frontend/src/utils/format.js): crea una función auxiliar formatearPesos(valor) que formatee números en pesos chilenos con separador de miles (ej. $2.500 usando Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }))
+
+35. Pantalla Catálogo y Carrito (frontend/src/pages/Catalogo.jsx):
+- Consume GET /categorias/ y GET /productos/ (soportando paginación si la API devuelve results, búsqueda en tiempo real o al enviar por nombre/código usando ?search=, y filtro por categoría usando ?categoria=).
+- Muestra cada producto con su código, nombre, categoría y precio formateado en pesos chilenos ($X.XXX).
+- Si un producto tiene stock === 0 o disponible === false, muéstralo visualmente marcado como 'Agotado' o 'No disponible' y oculta/deshabilita el botón de agregar al carrito.
+- Carrito de compras en pantalla (o panel lateral/modal): incluye un contador visible de unidades totales en el carrito, permite sumar/restar cantidades (validando no superar el stock ni 10 unidades) y eliminar ítems.
+- Formulario de confirmación del pedido dentro del carrito: input tipo time para hora_retiro, campo de texto opcional para observacion y botón 'Confirmar Pedido' que envíe POST /pedidos/ con { hora_retiro, observacion, items: [{ producto_id, cantidad }] }.
+- Muestra claramente los estados de carga, mensaje de éxito al crear el pedido (limpiando el carrito y recargando el catálogo para actualizar el stock) y los errores específicos que devuelva la API (como horario fuera de rango o falta de anticipación)
+
+36. Pantalla Mis Pedidos (frontend/src/pages/MisPedidos.jsx):
+- Consume GET /pedidos/ mostrando el historial de pedidos del cliente con su fecha, hora de retiro, estado, total formateado en pesos chilenos y el detalle de productos comprados.
+- Para los pedidos cuyo estado sea 'Pendiente', muestra un botón 'Cancelar Pedido' (con confirmación) que llame a POST /pedidos/{id}/cancelar/, recargue la lista y muestre notificación de éxito o error
+
+37. Conecta ambas páginas en frontend/src/App.jsx bajo las rutas protegidas /catalogo y /mis-pedidos."

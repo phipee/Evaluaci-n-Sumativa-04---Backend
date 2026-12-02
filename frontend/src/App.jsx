@@ -5,6 +5,8 @@ import Navbar from './components/Navbar.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { useAuth } from './context/useAuth.js'
 import Login from './pages/Login.jsx'
+import Catalogo from './pages/Catalogo.jsx'
+import MisPedidos from './pages/MisPedidos.jsx'
 import './App.css'
 
 function ProtectedPage({ children, rolRequerido }) {
@@ -58,24 +60,16 @@ function AppRoutes() {
       <Route
         path="/catalogo"
         element={
-          <ProtectedPage>
-            <PlaceholderPage
-              eyebrow="Para disfrutar"
-              title="Nuestro catálogo"
-              description="Muy pronto podrás descubrir todas las preparaciones de Cafetería Fiores."
-            />
+          <ProtectedPage rolRequerido="cliente">
+            <Catalogo />
           </ProtectedPage>
         }
       />
       <Route
         path="/mis-pedidos"
         element={
-          <ProtectedPage>
-            <PlaceholderPage
-              eyebrow="Tu historial"
-              title="Mis pedidos"
-              description="Aquí podrás consultar tus pedidos y su estado."
-            />
+          <ProtectedPage rolRequerido="cliente">
+            <MisPedidos />
           </ProtectedPage>
         }
       />

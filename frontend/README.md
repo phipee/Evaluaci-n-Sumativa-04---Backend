@@ -2,6 +2,9 @@
 
 Frontend React con Vite para la aplicación de Cafetería Fiores.
 
+Los clientes pueden buscar y filtrar el catálogo, crear pedidos desde el carrito y
+revisar o cancelar pedidos pendientes desde su historial.
+
 ## Configuración
 
 1. Instala las dependencias con `npm install`.
