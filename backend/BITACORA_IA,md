@@ -61,7 +61,9 @@ Commit 5
 - En ProductoViewSet, habilita búsqueda por nombre y codigo (search_fields = ['nombre', 'codigo']) y filtros exactos por categoria y disponible (filterset_fields = ['categoria', 'disponible']).
 - Protección al eliminar (método destroy en ambos ViewSets): envuelve el borrado en un try...except ProtectedError (de django.db.models.deletion). Si se intenta eliminar una categoría que tiene productos o un producto que figura en algún DetallePedido, captura ProtectedError y retorna Response({'detail': 'No se puede eliminar porque tiene registros asociados.'}, status=status.HTTP_409_CONFLICT).
 
-21.- Rutas (backend/api/urls.py): registra categorias y productos usando DefaultRouter junto a las rutas auth/login/, auth/refresh/ y me/ ya existentes."
+21.- Rutas (backend/api/urls.py): registra categorias y productos usando DefaultRouter junto a las rutas auth/login/, auth/refresh/ y me/ ya existentes.
+ACA LA IA TUVO OTRO EROR - en el urls.py borro todo lo que hizo anteriormente la ia y hizo que se dejaran de linkear entre si asi q lo corregi yo
+
 
 commit 6
 Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/api/
@@ -83,6 +85,7 @@ Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/ap
 - Validar que la cantidad máxima sea 10 unidades (valida tanto que cada item tenga entre 1 y 10 unidades como que el total de unidades del pedido no supere 10, lanzando error claro en JSON).
 - Para cada item: verificar que el producto exista, tenga disponible=True y stock >= cantidad. Si alguno falla, hacer rollback y devolver error JSON.
 - Crear el Pedido, crear cada DetallePedido congelando el precio_unitario actual del producto, descontar el stock de cada producto, calcular el total del pedido y guardarlo. Retornar HTTP 201 Created con PedidoSerializer.
+ACA LA IA TUVO OTRO EROR - los puntos sobre hora_retiro no los hacia y daba error, al final lo corregi con gemini haciendo lo que indicaba gemini
 
 25. Cancelar pedido (POST /api/pedidos/{id}/cancelar/):
 - Solo el cliente dueño puede cancelar, y únicamente si pedido.estado == 'Pendiente' (si está en otro estado, devolver 400 Bad Request con mensaje claro).
@@ -93,6 +96,7 @@ Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/ap
 - Avanzar estrictamente según la secuencia: 'Pendiente' -> 'En preparación' -> 'Listo' -> 'Entregado'. Si el pedido ya está en 'Entregado' o 'Cancelado', devolver 400 Bad Request indicando que no se puede avanzar más.
 
 27. Registra pedidos en el DefaultRouter de backend/api/urls.py."
+ACA LA IA TUVO OTRO EROR - en vez de registrar los pedidos en backend/api/urls.py la ia lo hizo en backend/config/urls.py asi que copie y pegue donde tenia que ir pero el codgi funcionaba 
 
 commit 7
 28. Cliente Axios (frontend/src/api/axios.js):
@@ -132,3 +136,21 @@ commit 8
 - Para los pedidos cuyo estado sea 'Pendiente', muestra un botón 'Cancelar Pedido' (con confirmación) que llame a POST /pedidos/{id}/cancelar/, recargue la lista y muestre notificación de éxito o error
 
 37. Conecta ambas páginas en frontend/src/App.jsx bajo las rutas protegidas /catalogo y /mis-pedidos."
+
+commit 9
+
+37 Gestión de Productos (frontend/src/pages/AdminProductos.jsx)
+- Lista todos los productos desde GET /productos/ (soportando paginación con botones Anterior/Siguiente si hay más de 10 resultados, búsqueda y filtro por categoría), mostrando código, nombre, categoría, precio formateado en pesos chilenos, stock y estado disponible.
+- Incluye un formulario (modal o sección superior) para Crear (POST /productos/) y Editar (PUT /productos/{id}/) productos, cargando las categorías desde GET /categorias/ en un <select>.
+- Manejo de errores de validación por campo: cuando la API responda 400 Bad Request (por ejemplo, código sin formato CAF-000, precio fuera de rango 100-20000 o stock negativo), captura error.response.data y muestra el mensaje de error específico debajo de cada input correspondiente (codigo, nombre, precio, stock, categoria).
+- Botón Eliminar (DELETE /productos/{id}/) con cuadro de confirmación (window.confirm o modal). Si la API responde 409 Conflict porque el producto está asociado a un pedido, muestra claramente en pantalla el mensaje de error devuelto por el backend.
+- Muestra estados de carga (Cargando...) y mensajes de éxito en cada operación
+
+38 Pedidos del Día (frontend/src/pages/AdminPedidos.jsx)
+- Consume GET /pedidos/ (que el backend filtra al día actual para el encargado) e incluye un filtro por estado (Todos, Pendiente, En preparación, Listo, Entregado, Cancelado) usando ?estado=.
+- Muestra cada pedido con su número, cliente, hora de retiro, observación, detalle de productos, total en pesos chilenos y una insignia visual con su estado actual.
+- Para los pedidos en estado 'Pendiente', 'En preparación' o 'Listo', muestra un botón de acción para avanzar al siguiente estado (PATCH /pedidos/{id}/avanzar-estado/), indicando claramente cuál será el siguiente paso (ej. 'Pasar a En preparación', 'Marcar como Listo', 'Entregar'), con estado de carga y notificación de éxito o error.
+
+39 Conecta ambas páginas en frontend/src/App.jsx bajo las rutas protegidas /admin/productos y /admin/pedidos con rolRequerido="encargado", y asegúrate de que al iniciar sesión como encargado redirija por defecto a /admin/pedidos o /admin/productos."
+
+

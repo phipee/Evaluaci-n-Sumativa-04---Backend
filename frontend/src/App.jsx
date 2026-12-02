@@ -7,6 +7,8 @@ import { useAuth } from './context/useAuth.js'
 import Login from './pages/Login.jsx'
 import Catalogo from './pages/Catalogo.jsx'
 import MisPedidos from './pages/MisPedidos.jsx'
+import AdminProductos from './pages/AdminProductos.jsx'
+import AdminPedidos from './pages/AdminPedidos.jsx'
 import './App.css'
 
 function ProtectedPage({ children, rolRequerido }) {
@@ -17,20 +19,6 @@ function ProtectedPage({ children, rolRequerido }) {
         <main className="page-content">{children}</main>
       </div>
     </ProtectedRoute>
-  )
-}
-
-function PlaceholderPage({ eyebrow, title, description }) {
-  return (
-    <section className="placeholder-card">
-      <div className="placeholder-card__icon" aria-hidden="true">
-        <span />
-      </div>
-      <p className="eyebrow">{eyebrow}</p>
-      <h1>{title}</h1>
-      <p className="placeholder-card__description">{description}</p>
-      <span className="placeholder-card__note">Próximamente</span>
-    </section>
   )
 }
 
@@ -77,11 +65,7 @@ function AppRoutes() {
         path="/admin/productos"
         element={
           <ProtectedPage rolRequerido="encargado">
-            <PlaceholderPage
-              eyebrow="Administración"
-              title="Gestión de Productos"
-              description="Administra el catálogo, los precios y la disponibilidad."
-            />
+            <AdminProductos />
           </ProtectedPage>
         }
       />
@@ -89,11 +73,7 @@ function AppRoutes() {
         path="/admin/pedidos"
         element={
           <ProtectedPage rolRequerido="encargado">
-            <PlaceholderPage
-              eyebrow="Administración"
-              title="Pedidos del Día"
-              description="Consulta y gestiona los pedidos pendientes de retiro."
-            />
+            <AdminPedidos />
           </ProtectedPage>
         }
       />
