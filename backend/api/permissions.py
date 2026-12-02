@@ -9,3 +9,17 @@ class EsEncargadoOLectura(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         return user.rol == 'encargado'
+
+
+class EsCliente(BasePermission):
+    message = 'Solo los clientes pueden realizar esta acción.'
+
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and request.user.rol == 'cliente'
+
+
+class EsEncargado(BasePermission):
+    message = 'Solo los encargados pueden realizar esta acción.'
+
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and request.user.rol == 'encargado'

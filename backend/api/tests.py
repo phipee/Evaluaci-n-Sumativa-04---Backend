@@ -1,8 +1,10 @@
-from datetime import time
+from datetime import datetime, time, timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .models import Categoria, DetallePedido, Pedido, Producto, Usuario
@@ -226,6 +228,307 @@ class CatalogoViewSetTests(APITestCase):
             product_response.data['detail'],
             'No se puede eliminar porque tiene registros asociados.',
         )
+
+
+class PedidoViewSetTests(APITestCase):
+    def setUp(self):
+        self.cliente = Usuario.objects.create_user(
+            username='pedido-client',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.CLIENTE,
+        )
+        self.otro_cliente = Usuario.objects.create_user(
+            username='other-client',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.CLIENTE,
+        )
+        self.encargado = Usuario.objects.create_user(
+            username='pedido-manager',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.ENCARGADO,
+        )
+        self.categoria = Categoria.objects.create(nombre='Café para pedidos')
+        self.producto = Producto.objects.create(
+            codigo='CAF-101',
+            nombre='Espresso para pedido',
+            precio=1500,
+            stock=10,
+            categoria=self.categoria,
+        )
+        self.otro_producto = Producto.objects.create(
+            codigo='CAF-102',
+            nombre='Latte para pedido',
+            precio=2500,
+            stock=5,
+            categoria=self.categoria,
+        )
+        self.no_disponible = Producto.objects.create(
+            codigo='CAF-103',
+            nombre='Producto no disponible',
+            precio=1000,
+            stock=5,
+            disponible=False,
+            categoria=self.categoria,
+        )
+        self.stock_bajo = Producto.objects.create(
+            codigo='CAF-104',
+            nombre='Producto con poco stock',
+            precio=1000,
+            stock=1,
+            categoria=self.categoria,
+        )
+        self.now = timezone.make_aware(datetime(2025, 1, 1, 10, 0))
+
+    def pedido_payload(self, items=None, hora_retiro='10:30:00'):
+        if items is None:
+            items = [{'producto_id': self.producto.pk, 'cantidad': 1}]
+        return {'hora_retiro': hora_retiro, 'items': items}
+
+    def crear_pedido(self, cliente=None, estado=Pedido.Estado.PENDIENTE):
+        return Pedido.objects.create(
+            cliente=cliente or self.cliente,
+            hora_retiro=time(hour=12),
+            estado=estado,
+        )
+
+    def test_pedidos_require_authentication(self):
+        response = self.client.get('/api/pedidos/')
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_cliente_only_sees_and_can_retrieve_own_orders(self):
+        pedido_propio = self.crear_pedido()
+        pedido_ajeno = self.crear_pedido(cliente=self.otro_cliente)
+        self.client.force_authenticate(user=self.cliente)
+
+        response = self.client.get('/api/pedidos/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['id'], pedido_propio.pk)
+
+        own_detail = self.client.get(f'/api/pedidos/{pedido_propio.pk}/')
+        other_detail = self.client.get(f'/api/pedidos/{pedido_ajeno.pk}/')
+        self.assertEqual(own_detail.status_code, 200)
+        self.assertEqual(other_detail.status_code, 404)
+
+    def test_encargado_sees_only_today_and_can_filter_by_state(self):
+        pedido_pendiente = self.crear_pedido()
+        pedido_listo = self.crear_pedido(estado=Pedido.Estado.LISTO)
+        pedido_antiguo = self.crear_pedido()
+        Pedido.objects.filter(pk=pedido_antiguo.pk).update(
+            fecha_creacion=timezone.now() - timedelta(days=1)
+        )
+        self.client.force_authenticate(user=self.encargado)
+
+        response = self.client.get('/api/pedidos/')
+        filtered_response = self.client.get(
+            '/api/pedidos/',
+            {'estado': Pedido.Estado.LISTO},
+        )
+
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(
+            {item['id'] for item in response.data['results']},
+            {pedido_pendiente.pk, pedido_listo.pk},
+        )
+        self.assertEqual(filtered_response.data['count'], 1)
+        self.assertEqual(
+            filtered_response.data['results'][0]['id'],
+            pedido_listo.pk,
+        )
+
+    def test_only_clients_can_create_and_creation_updates_stock_and_total(self):
+        self.client.force_authenticate(user=self.encargado)
+        manager_response = self.client.post(
+            '/api/pedidos/',
+            self.pedido_payload(),
+            format='json',
+        )
+        self.assertEqual(manager_response.status_code, 403)
+
+        self.client.force_authenticate(user=self.cliente)
+        payload = self.pedido_payload([
+            {'producto_id': self.producto.pk, 'cantidad': 2},
+            {'producto_id': self.otro_producto.pk, 'cantidad': 1},
+        ], hora_retiro='10:20:00')
+        with patch('api.serializers.timezone.localtime', return_value=self.now):
+            response = self.client.post(
+                '/api/pedidos/',
+                payload,
+                format='json',
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['cliente'], self.cliente.pk)
+        self.assertEqual(response.data['cliente_username'], self.cliente.username)
+        self.assertEqual(response.data['estado'], Pedido.Estado.PENDIENTE)
+        self.assertEqual(response.data['total'], 5500)
+        self.assertEqual(len(response.data['detalles']), 2)
+        self.assertEqual(response.data['detalles'][0]['producto_codigo'], 'CAF-101')
+        self.producto.refresh_from_db()
+        self.otro_producto.refresh_from_db()
+        self.assertEqual(self.producto.stock, 8)
+        self.assertEqual(self.otro_producto.stock, 4)
+
+    def test_creation_validates_empty_items_time_and_total_quantity(self):
+        self.client.force_authenticate(user=self.cliente)
+        payloads = (
+            (self.pedido_payload(items=[]), 'items'),
+            (self.pedido_payload(hora_retiro='07:59:00'), 'hora_retiro'),
+            (self.pedido_payload(hora_retiro='10:19:00'), 'hora_retiro'),
+            (
+                self.pedido_payload([
+                    {'producto_id': self.producto.pk, 'cantidad': 6},
+                    {'producto_id': self.otro_producto.pk, 'cantidad': 5},
+                ]),
+                'items',
+            ),
+            (
+                self.pedido_payload([
+                    {'producto_id': self.producto.pk, 'cantidad': 11},
+                ]),
+                'items',
+            ),
+        )
+        with patch('api.serializers.timezone.localtime', return_value=self.now):
+            for payload, error_field in payloads:
+                response = self.client.post(
+                    '/api/pedidos/',
+                    payload,
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(error_field, response.data)
+
+        self.assertEqual(Pedido.objects.count(), 0)
+
+    def test_invalid_products_roll_back_without_creating_order_or_changing_stock(self):
+        self.client.force_authenticate(user=self.cliente)
+        payloads = (
+            [
+                {'producto_id': self.producto.pk, 'cantidad': 2},
+                {'producto_id': self.stock_bajo.pk, 'cantidad': 2},
+            ],
+            [{'producto_id': self.no_disponible.pk, 'cantidad': 1}],
+            [{'producto_id': 999999, 'cantidad': 1}],
+        )
+        with patch('api.serializers.timezone.localtime', return_value=self.now):
+            for items in payloads:
+                response = self.client.post(
+                    '/api/pedidos/',
+                    self.pedido_payload(items),
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('items', response.data)
+
+        self.assertEqual(Pedido.objects.count(), 0)
+        self.producto.refresh_from_db()
+        self.stock_bajo.refresh_from_db()
+        self.assertEqual(self.producto.stock, 10)
+        self.assertEqual(self.stock_bajo.stock, 1)
+
+    def test_pickup_time_accepts_business_hour_boundaries(self):
+        self.client.force_authenticate(user=self.cliente)
+        local_times = (
+            timezone.make_aware(datetime(2025, 1, 1, 7, 40)),
+            timezone.make_aware(datetime(2025, 1, 1, 17, 40)),
+        )
+        with patch(
+            'api.serializers.timezone.localtime',
+            side_effect=local_times,
+        ):
+            start_response = self.client.post(
+                '/api/pedidos/',
+                self.pedido_payload(
+                    hora_retiro='08:00:00',
+                ),
+                format='json',
+            )
+            end_response = self.client.post(
+                '/api/pedidos/',
+                self.pedido_payload(
+                    items=[{
+                        'producto_id': self.otro_producto.pk,
+                        'cantidad': 1,
+                    }],
+                    hora_retiro='18:00:00',
+                ),
+                format='json',
+            )
+
+        self.assertEqual(start_response.status_code, 201)
+        self.assertEqual(end_response.status_code, 201)
+
+    def test_cancelation_restores_stock_and_rejects_non_pending_orders(self):
+        pedido = self.crear_pedido()
+        DetallePedido.objects.create(
+            pedido=pedido,
+            producto=self.producto,
+            cantidad=3,
+            precio_unitario=1200,
+        )
+        Producto.objects.filter(pk=self.producto.pk).update(stock=7)
+        self.client.force_authenticate(user=self.cliente)
+
+        response = self.client.post(
+            f'/api/pedidos/{pedido.pk}/cancelar/',
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['estado'], Pedido.Estado.CANCELADO)
+        self.producto.refresh_from_db()
+        self.assertEqual(self.producto.stock, 10)
+
+        repeated_response = self.client.post(
+            f'/api/pedidos/{pedido.pk}/cancelar/',
+            format='json',
+        )
+        self.assertEqual(repeated_response.status_code, 400)
+
+    def test_cancel_requires_owner_and_advance_requires_encargado(self):
+        pedido = self.crear_pedido()
+        self.client.force_authenticate(user=self.otro_cliente)
+        cancel_response = self.client.post(
+            f'/api/pedidos/{pedido.pk}/cancelar/',
+            format='json',
+        )
+        advance_response = self.client.patch(
+            f'/api/pedidos/{pedido.pk}/avanzar-estado/',
+            format='json',
+        )
+
+        self.assertEqual(cancel_response.status_code, 404)
+        self.assertEqual(advance_response.status_code, 403)
+
+    def test_encargado_advances_states_in_order_and_rejects_terminal_states(self):
+        pedido = self.crear_pedido()
+        self.client.force_authenticate(user=self.encargado)
+        url = f'/api/pedidos/{pedido.pk}/avanzar-estado/'
+
+        for expected_state in (
+            Pedido.Estado.EN_PREPARACION,
+            Pedido.Estado.LISTO,
+            Pedido.Estado.ENTREGADO,
+        ):
+            response = self.client.patch(url, format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['estado'], expected_state)
+
+        delivered_response = self.client.patch(url, format='json')
+        self.assertEqual(delivered_response.status_code, 400)
+        self.assertEqual(
+            delivered_response.data['detail'],
+            'No se puede avanzar más el estado de este pedido.',
+        )
+
+        canceled_order = self.crear_pedido(estado=Pedido.Estado.CANCELADO)
+        canceled_response = self.client.patch(
+            f'/api/pedidos/{canceled_order.pk}/avanzar-estado/',
+            format='json',
+        )
+        self.assertEqual(canceled_response.status_code, 400)
 
 
 class CargarDatosTests(TestCase):

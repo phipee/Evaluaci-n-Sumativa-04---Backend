@@ -47,7 +47,6 @@ ACA LA IA TUVO OTRO EROR - en settings.py from datetime import timedelta la ia s
 
 Commit 5
 
-Prompt 4 para GitHub Copilot:
 18.- Permisos personalizados (backend/api/permissions.py): crea EsEncargadoOLectura para que cualquier usuario autenticado pueda hacer GET, HEAD, OPTIONS, pero solo los usuarios con user.rol == 'encargado' puedan ejecutar POST, PUT, PATCH, DELETE (si un cliente lo intenta, debe devolver 403 Forbidden)
 
 19.- Serializers (backend/api/serializers.py):
@@ -63,3 +62,36 @@ Prompt 4 para GitHub Copilot:
 - Protección al eliminar (método destroy en ambos ViewSets): envuelve el borrado en un try...except ProtectedError (de django.db.models.deletion). Si se intenta eliminar una categoría que tiene productos o un producto que figura en algún DetallePedido, captura ProtectedError y retorna Response({'detail': 'No se puede eliminar porque tiene registros asociados.'}, status=status.HTTP_409_CONFLICT).
 
 21.- Rutas (backend/api/urls.py): registra categorias y productos usando DefaultRouter junto a las rutas auth/login/, auth/refresh/ y me/ ya existentes."
+
+commit 6
+Implementa el endpoint /api/pedidos/ y sus acciones personalizadas en backend/api/
+22. Serializers (backend/api/serializers.py):
+- DetallePedidoSerializer: muestra id, producto (id), producto_nombre (solo lectura), producto_codigo (solo lectura), cantidad y precio_unitario.
+- PedidoSerializer: muestra id, cliente, cliente_username (solo lectura), fecha_creacion, hora_retiro, observacion, estado, total y detalles (anidado con DetallePedidoSerializer en modo lectura).
+- CrearPedidoSerializer: recibe hora_retiro (TimeField), observacion (opcional) y items (lista de objetos con producto_id y cantidad).
+
+23. Visibilidad y acceso (get_queryset en PedidoViewSet):
+- Si request.user.rol == 'cliente', filtrar estrictamente Pedido.objects.filter(cliente=request.user).order_by('-fecha_creacion'). Así, si un cliente intenta consultar o actuar sobre un pedido ajeno por ID, DRF responderá automáticamente 404 Not Found.
+- Si request.user.rol == 'encargado', filtrar los pedidos creados en el día actual (fecha_creacion__date=timezone.localdate()) ordenados por hora_retiro o -fecha_creacion, permitiendo filtrar por el query param ?estado=.
+
+24. Creación de pedido (POST /api/pedidos/):
+- Solo usuarios con rol == 'cliente' pueden crear pedidos (si un encargado intenta crear, devolver 403 Forbidden).
+- Ejecutar toda la creación dentro de with transaction.atomic(): usando select_for_update() sobre los productos para garantizar operación todo o nada:
+- Validar que items no esté vacío.
+- Validar que hora_retiro esté entre 08:00 y 18:00 (inclusive).
+- Validar que hora_retiro tenga al menos 20 minutos de anticipación respecto a la hora local actual (timezone.localtime()). Si es menor a 20 minutos o ya pasó, lanzar ValidationError en el campo hora_retiro.
+- Validar que la cantidad máxima sea 10 unidades (valida tanto que cada item tenga entre 1 y 10 unidades como que el total de unidades del pedido no supere 10, lanzando error claro en JSON).
+- Para cada item: verificar que el producto exista, tenga disponible=True y stock >= cantidad. Si alguno falla, hacer rollback y devolver error JSON.
+- Crear el Pedido, crear cada DetallePedido congelando el precio_unitario actual del producto, descontar el stock de cada producto, calcular el total del pedido y guardarlo. Retornar HTTP 201 Created con PedidoSerializer.
+
+25. Cancelar pedido (POST /api/pedidos/{id}/cancelar/):
+- Solo el cliente dueño puede cancelar, y únicamente si pedido.estado == 'Pendiente' (si está en otro estado, devolver 400 Bad Request con mensaje claro).
+ Dentro de transaction.atomic(), cambiar estado = 'Cancelado' y sumar de vuelta detalle.cantidad al stock de cada producto asociado.
+
+26. Avanzar estado (PATCH /api/pedidos/{id}/avanzar-estado/):
+- Solo usuarios con rol == 'encargado' pueden ejecutar esta acción (si es cliente, devolver 403 Forbidden).
+- Avanzar estrictamente según la secuencia: 'Pendiente' -> 'En preparación' -> 'Listo' -> 'Entregado'. Si el pedido ya está en 'Entregado' o 'Cancelado', devolver 400 Bad Request indicando que no se puede avanzar más.
+
+27. Registra pedidos en el DefaultRouter de backend/api/urls.py."
+
+commit 7
