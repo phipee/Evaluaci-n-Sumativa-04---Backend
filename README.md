@@ -1,6 +1,8 @@
 # Cafetería Fiores
 # Esta guia fue hecha con ayuda de github copilot
 
+(PARA QUE EL LOGIN DEL FRONTEND FUNCIONE HAY QUE ABRIR LOS DOS LINKS)
+
 Aplicación full-stack para la gestión de productos y pedidos de Cafetería Fiores.
 
 - Repositorio: [phipee/Evaluaci-n-Sumativa-04---Backend](https://github.com/phipee/Evaluaci-n-Sumativa-04---Backend)
