@@ -1,0 +1,47 @@
+commit 1
+1.- sube un commit al link https://github.com/phipee/Evaluaci-n-Sumativa-04---Backend.git pide los permisos que
+ quieras el commit debe llamarse "Commit 1 .- creación de la estructura"
+
+commit 2
+
+2.- En backend/config/settings.py, registra rest_framework, corsheaders, django_filters y la app api en INSTALLED_APPS.
+ACA LA IA TUVO UN EROR -  por alguna razon la ia elimino los include que importe en los urls.py asi que los tuve que volver a colocar manualmente
+
+3.- Agrega corsheaders.middleware.CorsMiddleware al inicio de MIDDLEWARE (justo debajo de SecurityMiddleware) y whitenoise.middleware.WhiteNoiseMiddleware para archivos estáticos en producción.
+
+4.- Usa python-dotenv y dj-database-url para leer desde backend/.env las siguientes variables: SECRET_KEY, DEBUG (booleano), ALLOWED_HOSTS (lista separada por comas), CORS_ALLOWED_ORIGINS (lista separada por comas) y DATABASE_URL (usando sqlite:///db.sqlite3 como valor por defecto).
+
+5.- Configura REST_FRAMEWORK con paginación global (rest_framework.pagination.PageNumberPagination con PAGE_SIZE = 10) y los filtros DjangoFilterBackend y SearchFilter.
+
+6.- Crea un archivo backend/.env con valores de desarrollo local (DEBUG=True, ALLOWED_HOSTS=localhost,127.0.0.1, CORS_ALLOWED_ORIGINS=http://localhost:5173) y un archivo backend/.env.example con las mismas variables pero sin valores reales.
+
+7.- En backend/config/urls.py, incluye las rutas de api.urls bajo el prefijo api/ y crea el archivo backend/api/urls.py vacío con urlpatterns = []
+
+commit 3
+"Crea los modelos de datos en backend/api/models.py y un comando de carga de datos de prueba para 'Cafetería Fiores'
+8.- Modelo de usuario personalizado Usuario (heredando de AbstractUser) con un campo rol con opciones 'cliente' y 'encargado' (por defecto 'cliente'). Configura AUTH_USER_MODEL = 'api.Usuario' en backend/config/settings.py y regístralo en backend/api/admin.py
+
+9.- Modelo Categoria: nombre (CharField único) y descripcion (TextField opcional)
+
+10.- Modelo Producto: codigo (CharField único, ej. CAF-001), nombre (CharField), precio (PositiveIntegerField), stock (PositiveIntegerField), disponible (BooleanField default=True) y categoria (ForeignKey a Categoria con on_delete=models.PROTECT y related_name='productos')
+
+11.- Modelo Pedido: cliente (ForeignKey a Usuario con on_delete=models.PROTECT), fecha_creacion (DateTimeField auto_now_add=True), hora_retiro (TimeField), observacion (TextField blank=True, null=True), estado (CharField con opciones: 'Pendiente', 'En preparación', 'Listo', 'Entregado', 'Cancelado', default 'Pendiente'), y total (PositiveIntegerField default=0)
+
+12.- Modelo DetallePedido: pedido (ForeignKey a Pedido con on_delete=models.CASCADE y related_name='detalles'), producto (ForeignKey a Producto con on_delete=models.PROTECT), cantidad (PositiveIntegerField) y precio_unitario (PositiveIntegerField)
+
+13-. Crea el comando personalizado backend/api/management/commands/cargar_datos.py (con sus respectivos __init__.py) que sea idempotente (get_or_create) y cree: 1 usuario encargado (encargado1), 2 usuarios cliente (cliente1, cliente2) con contraseñas conocidas, 4 categorías y 20 productos con códigos CAF-001 a CAF-020, precios entre 1000 y 15000, incluyendo al menos 2 productos con stock=0 y al menos 2 productos con disponible=False
+
+Commit 4
+14.- En backend/config/settings.py, agrega 'rest_framework_simplejwt' a INSTALLED_APPS
+
+14.-  Configura REST_FRAMEWORK para usar 'rest_framework_simplejwt.authentication.JWTAuthentication' en DEFAULT_AUTHENTICATION_CLASSES, y 'rest_framework.permissions.IsAuthenticated' en DEFAULT_PERMISSION_CLASSES (así todos los endpoints exigen token válido por defecto y devuelven 401 si no se envía)
+
+15.- Configura SIMPLE_JWT con ACCESS_TOKEN_LIFETIME = timedelta(minutes=30) y REFRESH_TOKEN_LIFETIME = timedelta(days=1)
+ACA LA IA TUVO OTRO EROR - en settings.py from datetime import timedelta la ia solo puso from datetime y no importo timedelta (???)
+
+16.- En backend/api/serializers.py, crea UsuarioMeSerializer que serialice id, username, email, first_name, last_name y rol del modelo Usuario
+
+17.- En backend/api/views.py, crea la vista MeView (usando APIView o RetrieveAPIView) que responda a GET devolviendo los datos del usuario autenticado (request.user) con UsuarioMeSerializer -- luego en backend/api/urls.py (que ya está bajo /api/), registra exactamente estas tres rutas:
+- auth/login/ usando TokenObtainPairView (con permission_classes = [AllowAny], aunque TokenObtainPairView ya lo trae).
+- auth/refresh/ usando TokenRefreshView.
+- me/ usando MeView."

@@ -2,19 +2,68 @@ from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from .models import Categoria, Producto, Usuario
 
 
-class ApiStatusTests(TestCase):
-    def test_root_returns_api_status(self):
+class ApiStatusTests(APITestCase):
+    def test_root_requires_authentication(self):
         response = self.client.get('/')
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {
-            'status': 'ok',
-            'message': 'Django API en funcionamiento',
+        self.assertEqual(response.status_code, 401)
+
+
+class JwtAuthenticationTests(APITestCase):
+    def setUp(self):
+        self.user = Usuario.objects.create_user(
+            username='jwt-client',
+            password='KnownPassword123!',
+            email='jwt-client@example.com',
+            first_name='Test',
+            last_name='Client',
+        )
+
+    def test_login_me_and_refresh(self):
+        login_response = self.client.post(
+            '/api/auth/login/',
+            {'username': self.user.username, 'password': 'KnownPassword123!'},
+            format='json',
+        )
+
+        self.assertEqual(login_response.status_code, 200)
+        self.assertIn('access', login_response.data)
+        self.assertIn('refresh', login_response.data)
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {login_response.data["access"]}'
+        )
+        me_response = self.client.get('/api/me/')
+
+        self.assertEqual(me_response.status_code, 200)
+        self.assertEqual(me_response.data, {
+            'id': self.user.pk,
+            'username': 'jwt-client',
+            'email': 'jwt-client@example.com',
+            'first_name': 'Test',
+            'last_name': 'Client',
+            'rol': Usuario.Rol.CLIENTE,
         })
+
+        self.client.credentials()
+        refresh_response = self.client.post(
+            '/api/auth/refresh/',
+            {'refresh': login_response.data['refresh']},
+            format='json',
+        )
+
+        self.assertEqual(refresh_response.status_code, 200)
+        self.assertIn('access', refresh_response.data)
+
+    def test_me_requires_authentication(self):
+        response = self.client.get('/api/me/')
+
+        self.assertEqual(response.status_code, 401)
 
 
 class CargarDatosTests(TestCase):

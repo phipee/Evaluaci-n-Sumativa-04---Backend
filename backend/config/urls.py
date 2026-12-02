@@ -17,10 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
-from api.views import api_status
+from api.views import ApiStatusView
 
 urlpatterns = [
-    path('', api_status, name='home'),
+    path('', ApiStatusView.as_view(), name='home'),
     path('admin/', admin.site.urls),
     path('api/', include('api.urls')),
 ]
