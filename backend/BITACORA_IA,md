@@ -32,7 +32,6 @@ commit 3
 13-. Crea el comando personalizado backend/api/management/commands/cargar_datos.py (con sus respectivos __init__.py) que sea idempotente (get_or_create) y cree: 1 usuario encargado (encargado1), 2 usuarios cliente (cliente1, cliente2) con contraseñas conocidas, 4 categorías y 20 productos con códigos CAF-001 a CAF-020, precios entre 1000 y 15000, incluyendo al menos 2 productos con stock=0 y al menos 2 productos con disponible=False
 
 Commit 4
-14.- En backend/config/settings.py, agrega 'rest_framework_simplejwt' a INSTALLED_APPS
 
 14.-  Configura REST_FRAMEWORK para usar 'rest_framework_simplejwt.authentication.JWTAuthentication' en DEFAULT_AUTHENTICATION_CLASSES, y 'rest_framework.permissions.IsAuthenticated' en DEFAULT_PERMISSION_CLASSES (así todos los endpoints exigen token válido por defecto y devuelven 401 si no se envía)
 
@@ -45,3 +44,22 @@ ACA LA IA TUVO OTRO EROR - en settings.py from datetime import timedelta la ia s
 - auth/login/ usando TokenObtainPairView (con permission_classes = [AllowAny], aunque TokenObtainPairView ya lo trae).
 - auth/refresh/ usando TokenRefreshView.
 - me/ usando MeView."
+
+Commit 5
+
+Prompt 4 para GitHub Copilot:
+18.- Permisos personalizados (backend/api/permissions.py): crea EsEncargadoOLectura para que cualquier usuario autenticado pueda hacer GET, HEAD, OPTIONS, pero solo los usuarios con user.rol == 'encargado' puedan ejecutar POST, PUT, PATCH, DELETE (si un cliente lo intenta, debe devolver 403 Forbidden)
+
+19.- Serializers (backend/api/serializers.py):
+- CategoriaSerializer para todos sus campos.
+- ProductoSerializer (incluyendo también categoria_nombre de solo lectura para facilitar el frontend) con validaciones por campo:
+- codigo: debe cumplir estrictamente el formato regex ^CAF-\d{3}$ (ej. CAF-001). Si no cumple, lanzar ValidationError en el campo codigo.
+- precio: debe estar entre 100 y 20000 (inclusive). Si no cumple, lanzar ValidationError en el campo precio.
+- stock: debe ser mayor o igual a 0 (>= 0). Si no cumple, lanzar ValidationError en el campo stock.
+
+20.- ViewSets (backend/api/views.py):
+- CategoriaViewSet y ProductoViewSet usando ModelViewSet y el permiso EsEncargadoOLectura.
+- En ProductoViewSet, habilita búsqueda por nombre y codigo (search_fields = ['nombre', 'codigo']) y filtros exactos por categoria y disponible (filterset_fields = ['categoria', 'disponible']).
+- Protección al eliminar (método destroy en ambos ViewSets): envuelve el borrado en un try...except ProtectedError (de django.db.models.deletion). Si se intenta eliminar una categoría que tiene productos o un producto que figura en algún DetallePedido, captura ProtectedError y retorna Response({'detail': 'No se puede eliminar porque tiene registros asociados.'}, status=status.HTTP_409_CONFLICT).
+
+21.- Rutas (backend/api/urls.py): registra categorias y productos usando DefaultRouter junto a las rutas auth/login/, auth/refresh/ y me/ ya existentes."

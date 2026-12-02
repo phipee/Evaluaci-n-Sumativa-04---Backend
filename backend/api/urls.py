@@ -1,8 +1,13 @@
 from django.urls import path
 from rest_framework.permissions import AllowAny
+from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .views import MeView
+from .views import CategoriaViewSet, MeView, ProductoViewSet
+
+router = DefaultRouter()
+router.register('categorias', CategoriaViewSet, basename='categoria')
+router.register('productos', ProductoViewSet, basename='producto')
 
 urlpatterns = [
     path(
@@ -16,4 +21,4 @@ urlpatterns = [
         name='token_refresh',
     ),
     path('me/', MeView.as_view(), name='me'),
-]
+] + router.urls
