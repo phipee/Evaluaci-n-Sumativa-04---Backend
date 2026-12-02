@@ -1,3 +1,8 @@
+los errores encontrados por la ia estann en los prompts:
+2 - 15 - 21 - 24 - 27
+
+Los prompts estan separados según que etapa / commit se hizo
+-------------------------------------------
 commit 1
 1.- sube un commit al link https://github.com/phipee/Evaluaci-n-Sumativa-04---Backend.git pide los permisos que
  quieras el commit debe llamarse "Commit 1 .- creación de la estructura"
