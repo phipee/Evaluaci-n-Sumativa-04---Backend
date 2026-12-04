@@ -45,7 +45,7 @@ function AppRoutes() {
       <Route
         path="/catalogo"
         element={
-          <ProtectedPage rolRequerido="cliente">
+          <ProtectedPage rolRequerido={['cliente', 'barista']}>
             <Catalogo />
           </ProtectedPage>
         }

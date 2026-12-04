@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import api from '../api/axios.js'
+import { useAuth } from '../context/useAuth.js'
 import { formatearPesos } from '../utils/format.js'
 
 function getResults(data) {
@@ -31,6 +32,8 @@ function getErrorMessage(error) {
 }
 
 export default function Catalogo() {
+  const { usuario } = useAuth()
+  const esCliente = usuario?.rol === 'cliente'
   const [categorias, setCategorias] = useState([])
   const [productos, setProductos] = useState([])
   const [pagina, setPagina] = useState(null)
@@ -174,17 +177,31 @@ export default function Catalogo() {
     <section className="customer-page">
       <header className="customer-page__heading">
         <div>
-          <p className="eyebrow">Preparado para ti</p>
-          <h1>Un antojo, a tu manera.</h1>
-          <p>Explora el menú y arma tu próximo momento Fiores.</p>
+          <p className="eyebrow">
+            {esCliente ? 'Preparado para ti' : 'Consulta de productos'}
+          </p>
+          <h1>{esCliente ? 'Un antojo, a tu manera.' : 'Catálogo'}</h1>
+          <p>
+            {esCliente
+              ? 'Explora el menú y arma tu próximo momento Fiores.'
+              : 'Consulta los productos y su disponibilidad.'}
+          </p>
         </div>
-        <a className="cart-counter" href="#carrito">
-          <span aria-hidden="true">▣</span>
-          Carrito <strong>{unidadesTotales}</strong>
-        </a>
+        {esCliente && (
+          <a className="cart-counter" href="#carrito">
+            <span aria-hidden="true">▣</span>
+            Carrito <strong>{unidadesTotales}</strong>
+          </a>
+        )}
       </header>
 
-      <div className="catalog-layout">
+      <div
+        className={
+          esCliente
+            ? 'catalog-layout'
+            : 'catalog-layout catalog-layout--read-only'
+        }
+      >
         <div className="catalog-main">
           <form className="catalog-filters" onSubmit={buscar}>
             <label className="visually-hidden" htmlFor="buscar-producto">
@@ -277,15 +294,17 @@ export default function Catalogo() {
                     <h2>{producto.nombre}</h2>
                     <div className="product-card__footer">
                       <strong>{formatearPesos(producto.precio)}</strong>
-                      <button
-                        aria-label={`Agregar ${producto.nombre} al carrito`}
-                        className="button button--primary"
-                        disabled={!puedeAgregar}
-                        onClick={() => actualizarCantidad(producto, 1)}
-                        type="button"
-                      >
-                        Agregar
-                      </button>
+                      {esCliente && (
+                        <button
+                          aria-label={`Agregar ${producto.nombre} al carrito`}
+                          className="button button--primary"
+                          disabled={!puedeAgregar}
+                          onClick={() => actualizarCantidad(producto, 1)}
+                          type="button"
+                        >
+                          Agregar
+                        </button>
+                      )}
                     </div>
                   </article>
                 )
@@ -322,7 +341,8 @@ export default function Catalogo() {
           )}
         </div>
 
-        <aside className="cart-panel" id="carrito">
+        {esCliente && (
+          <aside className="cart-panel" id="carrito">
           <div className="cart-panel__heading">
             <div>
               <p className="eyebrow">Tu selección</p>
@@ -422,7 +442,8 @@ export default function Catalogo() {
               {mensaje.texto}
             </p>
           )}
-        </aside>
+          </aside>
+        )}
       </div>
     </section>
   )

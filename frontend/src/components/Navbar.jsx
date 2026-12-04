@@ -13,7 +13,10 @@ export default function Navbar() {
         { to: '/admin/pedidos', label: 'Pedidos del Día' },
       ]
     : isBarista
-      ? [{ to: '/admin/pedidos', label: 'Pedidos del Día' }]
+        ? [
+            { to: '/admin/pedidos', label: 'Pedidos del Día' },
+            { to: '/catalogo', label: 'Catálogo' },
+          ]
     : [
         { to: '/catalogo', label: 'Catálogo' },
         { to: '/mis-pedidos', label: 'Mis Pedidos' },

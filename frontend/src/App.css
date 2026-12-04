@@ -509,6 +509,10 @@
   gap: 26px;
 }
 
+.catalog-layout--read-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .catalog-main {
   min-width: 0;
 }
