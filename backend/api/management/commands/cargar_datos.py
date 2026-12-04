@@ -83,9 +83,10 @@ class Command(BaseCommand):
                 username=username,
                 defaults=defaults,
             )
-            if created:
+            if created or username == 'barista':
+                user.rol = user_data['rol']
                 user.set_password(password)
-                user.save(update_fields=['password'])
+                user.save(update_fields=['rol', 'password'])
 
         categories = {}
         for name, description in CATEGORIES.items():

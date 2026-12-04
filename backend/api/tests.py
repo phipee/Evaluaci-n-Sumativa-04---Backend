@@ -658,6 +658,19 @@ class CargarDatosTests(TestCase):
     def test_usuario_role_defaults_to_cliente(self):
         self.assertEqual(Usuario().rol, Usuario.Rol.CLIENTE)
 
+    def test_command_updates_existing_barista_credentials(self):
+        barista = Usuario.objects.create_user(
+            username='barista',
+            password='OldBaristaPassword123!',
+            rol=Usuario.Rol.CLIENTE,
+        )
+
+        call_command('cargar_datos', stdout=StringIO())
+
+        barista.refresh_from_db()
+        self.assertEqual(barista.rol, Usuario.Rol.BARISTA)
+        self.assertTrue(barista.check_password('FioresBarista123!'))
+
     def test_command_is_idempotent_and_creates_required_fixtures(self):
         call_command('cargar_datos', stdout=StringIO())
         call_command('cargar_datos', stdout=StringIO())
