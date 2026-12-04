@@ -4,8 +4,9 @@ Frontend React con Vite para la aplicación de Cafetería Fiores.
 
 Los clientes pueden buscar y filtrar el catálogo, crear pedidos desde el carrito y
 revisar o cancelar pedidos pendientes desde su historial.
-Los encargados pueden administrar productos y actualizar los estados de los
-pedidos del día.
+Los encargados pueden administrar productos. Encargados y baristas pueden ver
+los pedidos del día y avanzar sus estados; el barista no puede administrar el
+catálogo.
 
 ## Configuración
 

@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import Navbar from './components/Navbar.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { useAuth } from './context/useAuth.js'
+import { getHomeRoute } from './utils/roleNavigation.js'
 import Login from './pages/Login.jsx'
 import Catalogo from './pages/Catalogo.jsx'
 import MisPedidos from './pages/MisPedidos.jsx'
@@ -33,11 +34,7 @@ function HomeRedirect() {
     )
   }
 
-  const destination = usuario
-    ? usuario.rol === 'encargado'
-      ? '/admin/productos'
-      : '/catalogo'
-    : '/login'
+  const destination = usuario ? getHomeRoute(usuario.rol) : '/login'
   return <Navigate to={destination} replace />
 }
 
@@ -72,7 +69,7 @@ function AppRoutes() {
       <Route
         path="/admin/pedidos"
         element={
-          <ProtectedPage rolRequerido="encargado">
+          <ProtectedPage rolRequerido={['encargado', 'barista']}>
             <AdminPedidos />
           </ProtectedPage>
         }

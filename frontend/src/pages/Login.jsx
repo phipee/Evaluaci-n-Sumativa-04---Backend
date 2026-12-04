@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../context/useAuth.js'
+import { getHomeRoute } from '../utils/roleNavigation.js'
 
 export default function Login() {
   const { usuario, cargando: cargandoSesion, errorInicial, login } = useAuth()
@@ -21,8 +22,7 @@ export default function Login() {
   }
 
   if (usuario) {
-    const home = usuario.rol === 'encargado' ? '/admin/productos' : '/catalogo'
-    return <Navigate to={home} replace />
+    return <Navigate to={getHomeRoute(usuario.rol)} replace />
   }
 
   const handleSubmit = async (event) => {
@@ -32,9 +32,9 @@ export default function Login() {
 
     try {
       const profile = await login(username.trim(), password)
-      const fallback =
-        profile.rol === 'encargado' ? '/admin/productos' : '/catalogo'
-      navigate(location.state?.from?.pathname || fallback, { replace: true })
+      navigate(location.state?.from?.pathname || getHomeRoute(profile.rol), {
+        replace: true,
+      })
     } catch (loginError) {
       if (loginError.response?.status === 401) {
         setError('El usuario o la contraseña son incorrectos.')

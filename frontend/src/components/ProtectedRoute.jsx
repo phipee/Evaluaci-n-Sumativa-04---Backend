@@ -18,7 +18,11 @@ export default function ProtectedRoute({ children, rolRequerido }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  if (rolRequerido && usuario.rol !== rolRequerido) {
+  const rolesRequeridos = Array.isArray(rolRequerido)
+    ? rolRequerido
+    : [rolRequerido]
+
+  if (rolRequerido && !rolesRequeridos.includes(usuario.rol)) {
     return (
       <main className="access-denied" role="alert">
         <span className="access-denied__code">403</span>
