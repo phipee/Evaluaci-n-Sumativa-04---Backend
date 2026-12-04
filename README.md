@@ -28,6 +28,9 @@ Contraseña: FioresCliente123!
 Usuario: cliente2
 Contraseña: FioresCliente123!
 
+Usuario: barista
+Contraseña: FioresBarista123!
+
 ## Endpoints de la API
 
 Salvo login y renovación, los endpoints requieren autenticación JWT. El listado

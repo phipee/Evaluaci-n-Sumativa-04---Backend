@@ -26,6 +26,13 @@ USERS = (
         'is_staff': False,
         'password': 'FioresCliente123!',
     },
+    {
+        'username': 'barista',
+        'email': 'barista@cafeteriafiores.local',
+        'rol': Usuario.Rol.BARISTA,
+        'is_staff': False,
+        'password': 'FioresBarista123!',
+    }
 )
 
 CATEGORIES = {

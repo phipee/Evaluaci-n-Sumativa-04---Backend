@@ -9,8 +9,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
-from .models import Categoria, DetallePedido, Pedido, Producto
-from .permissions import EsCliente, EsEncargado, EsEncargadoOLectura
+from .models import Categoria, DetallePedido, Pedido, Producto, Usuario
+from .permissions import (
+    EsCliente,
+    EsEncargadoOBarista,
+    EsEncargadoOLectura,
+)
 from .serializers import (
     CategoriaSerializer,
     CrearPedidoSerializer,
@@ -85,7 +89,7 @@ class PedidoViewSet(
         if self.action in ('create', 'cancelar'):
             permissions.append(EsCliente())
         elif self.action == 'avanzar_estado':
-            permissions.append(EsEncargado())
+            permissions.append(EsEncargadoOBarista())
         return permissions
 
     def get_serializer_class(self):
@@ -104,7 +108,7 @@ class PedidoViewSet(
                 .select_related('cliente')
                 .prefetch_related('detalles__producto')
             )
-        if user.rol == 'encargado':
+        if user.rol in (Usuario.Rol.ENCARGADO, Usuario.Rol.BARISTA):
             queryset = (
                 Pedido.objects.filter(
                     fecha_creacion__date=timezone.localdate()

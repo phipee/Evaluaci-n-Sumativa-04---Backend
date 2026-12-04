@@ -23,3 +23,13 @@ class EsEncargado(BasePermission):
 
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.rol == 'encargado'
+
+
+class EsEncargadoOBarista(BasePermission):
+    message = 'Solo encargados y baristas pueden realizar esta acción.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and request.user.rol in ('encargado', 'barista')
+        )

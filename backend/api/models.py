@@ -7,6 +7,7 @@ class Usuario(AbstractUser):
     class Rol(models.TextChoices):
         CLIENTE = 'cliente', 'Cliente'
         ENCARGADO = 'encargado', 'Encargado'
+        BARISTA = 'barista', 'Barista'
 
     rol = models.CharField(
         max_length=9,

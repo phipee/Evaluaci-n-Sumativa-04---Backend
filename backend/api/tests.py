@@ -68,6 +68,26 @@ class JwtAuthenticationTests(APITestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    def test_me_returns_barista_role(self):
+        barista = Usuario.objects.create_user(
+            username='barista',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.BARISTA,
+        )
+        login_response = self.client.post(
+            '/api/auth/login/',
+            {'username': barista.username, 'password': 'KnownPassword123!'},
+            format='json',
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {login_response.data["access"]}'
+        )
+
+        response = self.client.get('/api/me/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['rol'], Usuario.Rol.BARISTA)
+
 
 class CatalogoViewSetTests(APITestCase):
     def setUp(self):
@@ -80,6 +100,11 @@ class CatalogoViewSetTests(APITestCase):
             username='catalog-manager',
             password='KnownPassword123!',
             rol=Usuario.Rol.ENCARGADO,
+        )
+        self.barista = Usuario.objects.create_user(
+            username='catalog-barista',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.BARISTA,
         )
         self.categoria = Categoria.objects.create(nombre='Café')
         self.producto = Producto.objects.create(
@@ -124,6 +149,56 @@ class CatalogoViewSetTests(APITestCase):
             ),
             self.client.delete(detail_url),
         )
+        self.assertTrue(
+            all(response.status_code == 403 for response in write_responses)
+        )
+
+    def test_barista_can_read_but_cannot_write_catalog(self):
+        self.client.force_authenticate(user=self.barista)
+        category_url = f'/api/categorias/{self.categoria.pk}/'
+        product_url = f'/api/productos/{self.producto.pk}/'
+        product_data = {
+            'codigo': 'CAF-002',
+            'nombre': 'Latte',
+            'precio': 2000,
+            'stock': 5,
+            'disponible': True,
+            'categoria': self.categoria.pk,
+        }
+
+        self.assertEqual(self.client.get('/api/categorias/').status_code, 200)
+        self.assertEqual(self.client.get('/api/productos/').status_code, 200)
+        write_responses = (
+            self.client.post(
+                '/api/categorias/',
+                {'nombre': 'Nueva categoría'},
+                format='json',
+            ),
+            self.client.put(
+                category_url,
+                {'nombre': 'Café modificado', 'descripcion': ''},
+                format='json',
+            ),
+            self.client.patch(
+                category_url,
+                {'nombre': 'Café modificado'},
+                format='json',
+            ),
+            self.client.delete(category_url),
+            self.client.post(
+                '/api/productos/',
+                product_data,
+                format='json',
+            ),
+            self.client.put(product_url, product_data, format='json'),
+            self.client.patch(
+                product_url,
+                {'nombre': 'Espresso modificado'},
+                format='json',
+            ),
+            self.client.delete(product_url),
+        )
+
         self.assertTrue(
             all(response.status_code == 403 for response in write_responses)
         )
@@ -247,6 +322,11 @@ class PedidoViewSetTests(APITestCase):
             password='KnownPassword123!',
             rol=Usuario.Rol.ENCARGADO,
         )
+        self.barista = Usuario.objects.create_user(
+            username='pedido-barista',
+            password='KnownPassword123!',
+            rol=Usuario.Rol.BARISTA,
+        )
         self.categoria = Categoria.objects.create(nombre='Café para pedidos')
         self.producto = Producto.objects.create(
             codigo='CAF-101',
@@ -326,6 +406,33 @@ class PedidoViewSetTests(APITestCase):
             {'estado': Pedido.Estado.LISTO},
         )
 
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(
+            {item['id'] for item in response.data['results']},
+            {pedido_pendiente.pk, pedido_listo.pk},
+        )
+        self.assertEqual(filtered_response.data['count'], 1)
+        self.assertEqual(
+            filtered_response.data['results'][0]['id'],
+            pedido_listo.pk,
+        )
+
+    def test_barista_sees_only_today_orders_and_can_filter_by_state(self):
+        pedido_pendiente = self.crear_pedido()
+        pedido_listo = self.crear_pedido(estado=Pedido.Estado.LISTO)
+        pedido_antiguo = self.crear_pedido()
+        Pedido.objects.filter(pk=pedido_antiguo.pk).update(
+            fecha_creacion=timezone.now() - timedelta(days=1)
+        )
+        self.client.force_authenticate(user=self.barista)
+
+        response = self.client.get('/api/pedidos/')
+        filtered_response = self.client.get(
+            '/api/pedidos/',
+            {'estado': Pedido.Estado.LISTO},
+        )
+
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['count'], 2)
         self.assertEqual(
             {item['id'] for item in response.data['results']},
@@ -530,6 +637,22 @@ class PedidoViewSetTests(APITestCase):
         )
         self.assertEqual(canceled_response.status_code, 400)
 
+    def test_barista_advances_order_through_all_active_states(self):
+        pedido = self.crear_pedido()
+        self.client.force_authenticate(user=self.barista)
+        url = f'/api/pedidos/{pedido.pk}/avanzar-estado/'
+
+        for expected_state in (
+            Pedido.Estado.EN_PREPARACION,
+            Pedido.Estado.LISTO,
+            Pedido.Estado.ENTREGADO,
+        ):
+            response = self.client.patch(url, format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['estado'], expected_state)
+
+        delivered_response = self.client.patch(url, format='json')
+        self.assertEqual(delivered_response.status_code, 400)
 
 class CargarDatosTests(TestCase):
     def test_usuario_role_defaults_to_cliente(self):
@@ -539,13 +662,16 @@ class CargarDatosTests(TestCase):
         call_command('cargar_datos', stdout=StringIO())
         call_command('cargar_datos', stdout=StringIO())
 
-        self.assertEqual(Usuario.objects.count(), 3)
+        self.assertEqual(Usuario.objects.count(), 4)
         self.assertEqual(Categoria.objects.count(), 4)
         self.assertEqual(Producto.objects.count(), 20)
 
         encargado = Usuario.objects.get(username='encargado1')
         self.assertEqual(encargado.rol, Usuario.Rol.ENCARGADO)
         self.assertTrue(encargado.check_password('FioresEncargado123!'))
+        barista = Usuario.objects.get(username='barista')
+        self.assertEqual(barista.rol, Usuario.Rol.BARISTA)
+        self.assertTrue(barista.check_password('FioresBarista123!'))
         self.assertEqual(
             Usuario.objects.filter(rol=Usuario.Rol.CLIENTE).count(),
             2,

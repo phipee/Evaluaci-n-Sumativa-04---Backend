@@ -158,4 +158,8 @@ commit 9
 
 39 Conecta ambas páginas en frontend/src/App.jsx bajo las rutas protegidas /admin/productos y /admin/pedidos con rolRequerido="encargado", y asegúrate de que al iniciar sesión como encargado redirija por defecto a /admin/pedidos o /admin/productos."
 
+40.- necesito que al consultar GET /api/me/, debe devolver correctamente el rol barista
 
+41.- en el rol de barista necesito que en el apartado de Pedidos tenga los mismos permisos que el encargado respecto a los pedidos (puede ver los pedidos del día y avanzar su estado de Pendiente / En preparación / Listo / Entregado).
+
+42.- luego el rol de barista necesito que en el apartado de xatálogo no pueda crear, editar ni eliminar categorías o productos (si lo intenta, la API debe responder 403 Forbidden, igual que con un cliente).
